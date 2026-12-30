@@ -36,11 +36,12 @@ textarea{min-height:60px}
   <div id="page0"></div>
   <div id="page1" hidden></div>
   <div class="bar">
-    <button class="main" id="share">分享／傳出答案</button>
+    <button class="main" id="mail">寄問答紀錄到 Email</button>
+    <button id="share">分享／傳出答案</button>
     <button id="copy">複製全部</button>
     <button id="clear">清除重填</button>
   </div>
-  <div id="msg">填寫內容只存在這支手機的瀏覽器裡</div>
+  <div id="msg">內容自動存在手機；按寄信才會經 FormSubmit 寄出</div>
   <textarea id="out" readonly></textarea>
 </main>
 <script>
@@ -164,6 +165,30 @@ function report() {
   });
   return out.join('\n');
 }
+// 與 interiordesign 表單使用同一組 FormSubmit 收件代碼
+const ENDPOINT = 'https://formsubmit.co/ajax/04a29de3057c74f1353b5bf175a82493';
+async function sendMail() {
+  const t = report().split('\n\n【現場清單】')[0];
+  const rest = t.split('\n').filter(l => l.startsWith('　') && l !== '　（未填）');
+  if (!rest.length) return msg('還沒有填任何答案');
+  const btn = document.getElementById('mail');
+  btn.disabled = true; btn.textContent = '傳送中...';
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ _subject: '【現場洽談紀錄】' + (data.a0f0 || new Date().toLocaleDateString('zh-TW')), _captcha: 'false', _template: 'box', '問答紀錄': t })
+    });
+    const out = await res.json();
+    if (!res.ok || String(out.success) !== 'true') throw new Error(out.message || res.status);
+    msg('已寄出');
+  } catch (e) {
+    console.error(e);
+    msg('寄送失敗，請按「複製全部」另外保存');
+  }
+  btn.disabled = false; btn.textContent = '寄問答紀錄到 Email';
+}
+document.getElementById('mail').onclick = sendMail;
 function showText(t) {
   const o = document.getElementById('out');
   o.style.display = 'block'; o.value = t; o.select();
