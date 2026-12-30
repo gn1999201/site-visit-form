@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>初次洽談紀錄</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f4f0;color:#262626;font:16px/1.6 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+header{position:sticky;top:0;background:#44291d;color:#fff;display:flex;z-index:2}
+header button{flex:1;background:none;border:0;border-bottom:4px solid transparent;color:#fff;font-size:17px;padding:14px 0 10px}
+header button.on{border-bottom-color:#d07a55;font-weight:700}
+main{max-width:640px;margin:0 auto;padding:12px 12px 40px}
+h2{font-size:17px;margin:22px 4px 8px;color:#44291d}
+.q{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px}
+.t{font-weight:700;margin-bottom:6px}
+label.c{display:flex;gap:10px;align-items:flex-start;padding:7px 0}
+label.c input{width:22px;height:22px;flex:none;margin:2px 0;accent-color:#44291d}
+label.f{display:block;font-size:14px;color:#666;margin-top:6px}
+input[type=text],textarea{display:block;width:100%;font:inherit;font-size:16px;padding:9px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#262626}
+textarea{min-height:60px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.bar button{flex:1;min-width:130px;padding:13px;border-radius:10px;border:1px solid #44291d;background:#fff;color:#44291d;font-size:16px}
+.bar button.main{background:#44291d;color:#fff}
+#msg{text-align:center;color:#666;font-size:14px;min-height:22px;margin-top:8px}
+#out{display:none;margin-top:8px;min-height:200px}
+</style>
+</head>
+<body>
+<header>
+  <button id="tab0" class="on">問業主</button>
+  <button id="tab1">現場清單</button>
+</header>
+<main>
+  <div id="page0"></div>
+  <div id="page1" hidden></div>
+  <div class="bar">
+    <button class="main" id="share">分享／傳出答案</button>
+    <button id="copy">複製全部</button>
+    <button id="clear">清除重填</button>
+  </div>
+  <div id="msg">填寫內容只存在這支手機的瀏覽器裡</div>
+  <textarea id="out" readonly></textarea>
+</main>
+<script>
+// q: [題目, 選項[], 文字欄位[]]
+const ask = [
+ ['基本資料', [], ['日期','業主稱呼','聯絡電話','案件地點']],
+ ['商用設備的使用目的', ['家用','接單／營業','未來可能營業','沒有商用設備'], ['補充']],
+ ['商用烤箱、冰箱型號', ['烤箱已購買','冰箱已購買'], ['烤箱型號','冰箱型號']],
+ ['爐具與瓦斯', ['瓦斯爐','IH 爐','天然氣','桶裝瓦斯'], []],
+ ['若需向台電申請增加用電（另行付費）', ['可以接受，請評估','想先知道費用'], ['補充']],
+ ['淨水想解決什麼', ['除氯、雜質','水垢','直接生飲','不需要','不確定'], ['補充']],
+ ['裝修預算', ['含家電家具','不含家電家具'], ['預算（萬元）']],
+ ['希望入住時間', ['有彈性'], ['年月']],
+ ['同住成員與決定者', [], ['大人／小孩／長輩／寵物','設計與預算由誰決定']],
+ ['要沿用的大型家具、家電', [], ['內容']],
+ ['目前最不滿意、最想改善的地方', [], ['內容']],
+ ['喜歡的風格（可提供照片）', [], ['內容']],
+ ['其他備註', [], ['內容']]
+];
+// 現場清單: [分類, [[項目, 數字欄位[]]]]
+const site = [
+ ['要量（公分）', [
+  ['烤箱：後牆到中島邊（至少約 188，接管空間另加）',['後牆到中島']],
+  ['烤箱：靠窗側寬度（機寬 86＋散熱），是否擋窗',['寬度']],
+  ['儲藏室（淨寬約 135、淨深約 150、梁下高約 225）',['淨寬','淨深','梁下高']],
+  ['搬運路線（冰箱深 85）',['電梯','大門','儲藏室門洞']],
+  ['抽量核對平面圖 3–5 處',['客廳','廚房','走道']],
+  ['天花、梁下高度；拉門軌道位置地面是否平',['高度']]]],
+ ['要看、要拍', [
+  '電表、總開關箱（拍照）','廚房給水、排水位置：烤箱排水接得到哪裡','進水點、熱水器、工作陽台（軟水機放不放得下）',
+  '瓦斯管、油煙排風出口；蒸氣往哪排','冰箱通風：儲藏室進氣、陽台側高處排氣；陽台是否加窗','要拆的牆：是否結構牆、有無管線',
+  '漏水、壁癌、窗框滲水、地磚空鼓、地坪高低','每個空間拍照，走一圈錄影'].map(t=>[t,[]])],
+ ['要跟業主說', [
+  '冰箱、烤箱位置要等量測和廠商安裝手冊確認才定案','老屋電線、管路、漏水問題可能增加費用','詳細丈量與深入平面圖在簽約後進行'].map(t=>[t,[]])],
+ ['回去要做', [
+  '向代理商索取烤箱安裝手冊（間距、給排水、排煙）','向冰箱廠商問耗電、電流、散熱間距','找水電評估台電增設，找淨水廠商報價'].map(t=>[t,[]])]
+];
+
+const KEY = 'visit-form-v1';
+let data = {};
+try { data = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); msg('已自動儲存'); }
+  catch (e) { msg('這個瀏覽器無法儲存，請記得按「分享」或「複製」'); }
+}
+function msg(t) { document.getElementById('msg').textContent = t; }
+function check(parent, id, text) {
+  const l = el('label', 'c'), i = el('input');
+  i.type = 'checkbox'; i.checked = !!data[id];
+  i.onchange = () => { data[id] = i.checked; save(); };
+  l.append(i, el('span', '', text)); parent.append(l);
+}
+function field(parent, id, name, long) {
+  const l = el('label', 'f', name), i = el(long ? 'textarea' : 'input');
+  if (!long) i.type = 'text';
+  i.value = data[id] || '';
+  i.oninput = () => { data[id] = i.value; save(); };
+  l.append(i); parent.append(l);
+}
+ask.forEach(([title, opts, fields], n) => {
+  const box = el('div', 'q');
+  box.append(el('div', 't', (n ? n + '. ' : '') + title));
+  opts.forEach((o, k) => check(box, `a${n}c${k}`, o));
+  fields.forEach((f, k) => field(box, `a${n}f${k}`, f, f === '內容'));
+  document.getElementById('page0').append(box);
+});
+site.forEach(([head, items], s) => {
+  const page = document.getElementById('page1');
+  page.append(el('h2', '', head));
+  items.forEach(([text, fields], n) => {
+    const box = el('div', 'q');
+    check(box, `s${s}i${n}`, text);
+    fields.forEach((f, k) => field(box, `s${s}i${n}f${k}`, f));
+    page.append(box);
+  });
+});
+
+function report() {
+  const out = ['【問業主】'];
+  ask.forEach(([title, opts, fields], n) => {
+    const a = opts.filter((o, k) => data[`a${n}c${k}`]);
+    fields.forEach((f, k) => { const v = (data[`a${n}f${k}`] || '').trim(); if (v) a.push(f + '：' + v); });
+    out.push(title + '\n　' + (a.join('、') || '（未填）'));
+  });
+  out.push('\n【現場清單】');
+  site.forEach(([head, items], s) => {
+    out.push('— ' + head);
+    items.forEach(([text, fields], n) => {
+      const v = fields.map((f, k) => { const x = (data[`s${s}i${n}f${k}`] || '').trim(); return x && f + ' ' + x; }).filter(Boolean);
+      out.push((data[`s${s}i${n}`] ? '☑ ' : '☐ ') + text + (v.length ? '\n　' + v.join('、') : ''));
+    });
+  });
+  return out.join('\n');
+}
+function showText(t) {
+  const o = document.getElementById('out');
+  o.style.display = 'block'; o.value = t; o.select();
+  msg('請長按下方文字自行複製');
+}
+document.getElementById('copy').onclick = async () => {
+  const t = report();
+  try { await navigator.clipboard.writeText(t); msg('已複製，可貼到 LINE 或備忘錄'); } catch (e) { showText(t); }
+};
+document.getElementById('share').onclick = async () => {
+  const t = report();
+  if (!navigator.share) return showText(t);
+  try { await navigator.share({ text: t }); } catch (e) { if (e.name !== 'AbortError') showText(t); }
+};
+document.getElementById('clear').onclick = () => {
+  if (confirm('清除所有填寫內容？清掉後無法復原。')) { localStorage.removeItem(KEY); location.reload(); }
+};
+[0, 1].forEach(i => document.getElementById('tab' + i).onclick = () => {
+  [0, 1].forEach(j => {
+    document.getElementById('page' + j).hidden = i !== j;
+    document.getElementById('tab' + j).classList.toggle('on', i === j);
+  });
+  scrollTo(0, 0);
+});
+</script>
+</body>
+</html>
