@@ -57,6 +57,10 @@ const ask = [
  ['家人煮飯也用這個廚房嗎？', ['會','不會'], ['補充']],
  ['爐具照提案用瓦斯爐嗎？', ['照提案用瓦斯爐','改 IH 爐'], ['補充']],
  ['全室淨水想解決什麼？', ['除氯、雜質','水垢','直接生飲','不確定'], ['補充']],
+ // 後來插入的題目要給固定代碼（第 4 欄），手機上已填的答案才不會錯位
+ ['烘焙會多常用蒸氣？', ['幾乎每天','偶爾','很少用'], ['補充'], 'w1'],
+ ['烤箱可能要另外裝濾水器、定期換濾芯（費用另計），可以嗎？', ['可以','想先知道費用'], ['補充'], 'w2'],
+ ['烤箱訂了嗎？代理商有沒有提到要配濾水設備？', ['已訂','還沒訂'], ['代理商怎麼說'], 'w3'],
  ['向台電申請增加用電（另行付費）可以接受嗎？', ['可以接受，請評估','想先知道費用'], ['補充']],
  '客廳',
  ['平常在客廳做什麼？', ['看電視','看書','陪小孩','招待客人'], ['其他']],
@@ -124,6 +128,8 @@ function field(parent, id, name, long) {
   i.oninput = () => { data[id] = i.value; save(); };
   l.append(i); parent.append(l);
 }
+let auto = 0;
+const ids = ask.map(item => (typeof item !== 'string' && item[3]) || 'a' + auto++);
 let num = 0;
 ask.forEach((item, n) => {
   const page = document.getElementById('page0');
@@ -131,8 +137,8 @@ ask.forEach((item, n) => {
   const [title, opts, fields] = item;
   const box = el('div', 'q');
   box.append(el('div', 't', (n ? ++num + '. ' : '') + title));
-  opts.forEach((o, k) => check(box, `a${n}c${k}`, o));
-  fields.forEach((f, k) => field(box, `a${n}f${k}`, f, f === '內容'));
+  opts.forEach((o, k) => check(box, `${ids[n]}c${k}`, o));
+  fields.forEach((f, k) => field(box, `${ids[n]}f${k}`, f, f === '內容'));
   page.append(box);
 });
 site.forEach(([head, items], s) => {
@@ -151,8 +157,8 @@ function report() {
   ask.forEach((item, n) => {
     if (typeof item === 'string') { out.push('— ' + item); return; }
     const [title, opts, fields] = item;
-    const a = opts.filter((o, k) => data[`a${n}c${k}`]);
-    fields.forEach((f, k) => { const v = (data[`a${n}f${k}`] || '').trim(); if (v) a.push(f + '：' + v); });
+    const a = opts.filter((o, k) => data[`${ids[n]}c${k}`]);
+    fields.forEach((f, k) => { const v = (data[`${ids[n]}f${k}`] || '').trim(); if (v) a.push(f + '：' + v); });
     out.push(title + '\n　' + (a.join('、') || '（未填）'));
   });
   out.push('\n【現場清單】');
